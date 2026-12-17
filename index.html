@@ -1,180 +1,634 @@
-from pathlib import Path
-p = Path("/mnt/data/mainichi_chokin_note_no_cat.html")
-html = p.read_text(encoding="utf-8")
-print("size", len(html))
-for needle in ["deleteTx", "drawChart", "txList", "window.addEventListener('resize'"]:
-    i = html.find(needle)
-    print("\n---", needle, i, "---\n", html[max(0,i-450):i+1250])
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#5b67d8">
+<title>まいにち貯金ノート</title>
+<style>
+:root{--ink:#26304a;--muted:#74809a;--bg:#f5f7ff;--card:#fff;--line:#e8ebf5;--purple:#d65b91;--green:#27a879;--red:#e36c78;--yellow:#f4bd4f;--shadow:0 8px 28px rgba(48,61,112,.08)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;line-height:1.55}
+header{background:linear-gradient(120deg,#e66b9e,#f3a65e);color:white;padding:26px 20px 54px}
+.top{max-width:1080px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-size:22px;font-weight:800;letter-spacing:.03em}
+.tag{font-size:12px;opacity:.9}
+.welcome{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.welcome-chip{margin-top:8px;background:#ffffff2b;border:1px solid #ffffff55;border-radius:99px;padding:5px 12px;font-size:12px;font-weight:700}
+.wish-detail{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:120px}
+.wish-left{font-size:12px;font-weight:800;color:#d65b91;white-space:nowrap}
+.wish-progress{height:6px;width:100%;background:#f5e8ee;border-radius:99px;overflow:hidden}
+.wish-progress span{display:block;height:100%;background:linear-gradient(90deg,#e66b9e,#f2bd61);border-radius:99px}
+main{max-width:1080px;margin:-34px auto 50px;padding:0 18px}
+.hero{background:white;border-radius:20px;padding:20px 22px;box-shadow:var(--shadow);display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center}
+.eyebrow{font-size:12px;color:var(--muted);font-weight:700}
+.balance{font-size:clamp(28px,5vw,40px);font-weight:850;letter-spacing:-.04em;margin:3px 0}
+.hero small{color:var(--muted)}
+.goalbox{text-align:right;min-width:180px}
+.goalbox strong{font-size:19px}
+.progress{height:10px;background:#edf0fb;border-radius:99px;overflow:hidden;margin-top:8px}
+.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#e66b9e,#f2bd61);border-radius:99px;transition:width .25s}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.card{background:var(--card);border:1px solid #edf0f7;border-radius:18px;padding:19px;box-shadow:var(--shadow);min-width:0}
+.wide{grid-column:1/-1}
+.card h2{font-size:17px;margin:0 0 14px;display:flex;align-items:center;gap:8px}
+.emoji{font-size:20px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{padding:13px;border-radius:14px;background:#f7f8ff}
+.stat.in{background:#effaf5}
+.stat.out{background:#fff3f3}
+.stat label{font-size:12px;color:var(--muted)}
+.stat strong{display:block;font-size:21px;margin-top:3px}
+.in strong{color:var(--green)}
+.out strong{color:var(--red)}
+form{display:grid;gap:10px}
+label{font-size:13px;color:#59647d;font-weight:650}
+input,select,textarea{width:100%;border:1px solid #dfe4f0;border-radius:11px;padding:11px 12px;font:inherit;color:var(--ink);background:#fff;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--purple);box-shadow:0 0 0 3px #626fe01c}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{border:0;border-radius:11px;padding:11px 15px;background:var(--purple);color:white;font:inherit;font-weight:750;cursor:pointer}
+.btn:hover{filter:brightness(.96)}
+.btn.secondary{background:#eef0ff;color:#505ecb}
+.btn.danger{background:#fff0f1;color:#c94e5b}
+.btn.small{padding:6px 10px;font-size:12px}
+.muted{color:var(--muted);font-size:12px}
+.list{display:grid;gap:9px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:12px}
+.item-main{min-width:0}
+.item-title{font-weight:700;overflow-wrap:anywhere}
+.item-sub{font-size:12px;color:var(--muted)}
+.amount{font-weight:800;white-space:nowrap}
+.amount.plus{color:var(--green)}
+.amount.minus{color:var(--red)}
+.empty{text-align:center;padding:22px 8px;color:var(--muted);font-size:13px}
+.chart-wrap{height:230px;position:relative}
+canvas{width:100%;height:100%;display:block}
+.monthbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.monthbar button{border:0;background:#f0f2ff;color:#5664cc;border-radius:9px;padding:7px 12px;font-size:18px;cursor:pointer}
+.monthbar strong{font-size:16px}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.dayname{text-align:center;color:var(--muted);font-size:12px;padding:5px 0}
+.day{min-height:65px;border:1px solid var(--line);border-radius:10px;padding:5px;font-size:12px;background:white}
+.day.blank{border:0;background:transparent}
+.day.today{border:2px solid var(--purple)}
+.day .dnum{font-weight:750}
+.day .inval{color:var(--green);font-size:10px;display:block}
+.day .outval{color:var(--red);font-size:10px;display:block}
+.wishrow{display:flex;gap:9px;align-items:center}
+.wishrow input{flex:1}
+.wishprice{font-weight:750;white-space:nowrap}
+.bought{text-decoration:line-through;color:#9aa3b5}
+.note{background:#fff9e9;border:1px solid #f8e9bd;border-radius:12px;padding:12px;font-size:13px;white-space:pre-wrap}
+footer{text-align:center;color:#8992a8;font-size:12px;padding:18px}
+@media(max-width:700px){
+ .grid{grid-template-columns:1fr}
+ .wide{grid-column:auto}
+ .hero{grid-template-columns:1fr}
+ .goalbox{text-align:left}
+ .row2{grid-template-columns:1fr 1fr}
+ .day{min-height:57px;padding:4px}
+ .day .inval,.day .outval{font-size:9px}
+ .card{padding:16px}
+}
+@media(max-width:380px){
+ .day{min-height:49px}
+ .day .inval,.day .outval{font-size:8px}
+ .row2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="top">
+ <div class="welcome">
+  <div class="brand">🌷 まいにち貯金ノート</div>
+  <div class="tag">毎日の記録で、楽しく貯金しよう！</div>
+  <div class="welcome-chip">✨ 今日もコツコツ、目標に一歩ずつ ✨</div>
+ </div>
+</div>
+</header>
 
+<main>
+<section class="hero">
+ <div>
+  <div class="eyebrow">現在の貯金額</div>
+  <div class="balance" id="balance">¥0</div>
+  <small id="balanceCaption">収支を記録して貯金を育てましょう</small>
+ </div>
+ <div class="goalbox">
+  <div class="eyebrow">貯金目標 <strong id="goalText">¥100,000</strong></div>
+  <div><span id="percent">0%</span> 達成</div>
+  <div class="progress"><span id="progress"></span></div>
+  <div class="muted" id="remaining">あと ¥100,000</div>
+ </div>
+</section>
 
-from pathlib import Path
-import re
+<div class="grid">
+<section class="card">
+ <h2><span class="emoji">⚙️</span>貯金目標を設定</h2>
+ <form id="goalForm">
+  <label for="goalInput">目標金額（円）</label>
+  <input id="goalInput" type="number" min="0" step="1000" placeholder="例：100000" required>
+  <button class="btn" type="submit">目標を保存</button>
+ </form>
+</section>
 
-p = Path("/mnt/data/mainichi_chokin_note_no_cat.html")
-html = p.read_text(encoding="utf-8")
+<section class="card">
+ <h2><span class="emoji">📊</span>今月の収支</h2>
+ <div class="stats">
+  <div class="stat in"><label>今月の収入</label><strong id="monthIn">¥0</strong></div>
+  <div class="stat out"><label>今月の支出</label><strong id="monthOut">¥0</strong></div>
+ </div>
+ <p class="muted" id="monthNet">今月の差引：¥0</p>
+</section>
 
-# Make every transaction visible so the user can delete any saved entry.
-html = html.replace(
-    "const tx=[...data.transactions].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,8);",
-    "const tx=[...data.transactions].sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));"
-)
+<section class="card">
+ <h2><span class="emoji">✍️</span>収支を入力</h2>
+ <form id="txForm">
+  <div class="row2">
+   <div>
+    <label for="txType">種類</label>
+    <select id="txType"><option value="income">収入</option><option value="expense">支出</option></select>
+   </div>
+   <div>
+    <label for="txDate">日付</label>
+    <input id="txDate" type="date" required>
+   </div>
+  </div>
+  <div class="row2">
+   <div>
+    <label for="txAmount">金額（円）</label>
+    <input id="txAmount" type="number" min="1" step="1" placeholder="例：1200" required>
+   </div>
+   <div>
+    <label for="txCategory">カテゴリ</label>
+    <select id="txCategory">
+     <option>給料</option><option>おこづかい</option><option>食費</option><option>日用品</option><option>交通費</option><option>趣味</option><option>その他</option>
+    </select>
+   </div>
+  </div>
+  <div>
+   <label for="txMemo">内容・メモ</label>
+   <input id="txMemo" maxlength="60" placeholder="例：ランチ、アルバイト代">
+  </div>
+  <button class="btn" type="submit">＋ 記録を追加</button>
+ </form>
+</section>
 
-# Replace inline transaction and wish handlers with data-action buttons.
-html = html.replace(
-    '''<button class="btn danger small" onclick="deleteTx('${t.id}')">削除</button>''',
-    '''<button class="btn danger small" type="button" data-action="delete-tx" data-id="${esc(t.id)}">削除</button>'''
-)
-html = html.replace(
-    '''<button class="btn secondary small" onclick="toggleWish('${w.id}')">${w.done?'未購入に戻す':'購入済み'}</button><button class="btn danger small" onclick="deleteWish('${w.id}')">削除</button>''',
-    '''<button class="btn secondary small" type="button" data-action="toggle-wish" data-id="${esc(w.id)}">${w.done?'未購入に戻す':'購入済み'}</button><button class="btn danger small" type="button" data-action="delete-wish" data-id="${esc(w.id)}">削除</button>'''
-)
+<section class="card">
+ <h2><span class="emoji">🧾</span>最近の収支</h2>
+ <div class="list" id="txList"><div class="empty">まだ記録がありません。</div></div>
+</section>
 
-# Remove inline global handlers and use robust delegated event listeners.
-old_handlers = """window.deleteTx=id=>{if(confirm('この記録を削除しますか？')){data.transactions=data.transactions.filter(t=>t.id!==id);save()}};
-window.toggleWish=id=>{const w=data.wishes.find(w=>w.id===id);if(w){w.done=!w.done;save()}};
-window.deleteWish=id=>{data.wishes=data.wishes.filter(w=>w.id!==id);save()};"""
-new_handlers = """// リスト内の操作はイベント委譲で処理。削除確認ダイアログに依存せず確実に反映する。
+<section class="card wide">
+ <h2><span class="emoji">📈</span>貯金の推移</h2>
+ <div class="muted">記録をもとにした日ごとの収支累計（直近30日）</div>
+ <div class="chart-wrap"><canvas id="chart" aria-label="貯金の推移グラフ"></canvas></div>
+</section>
+
+<section class="card">
+ <h2><span class="emoji">🎁</span>欲しいものリスト</h2>
+ <p class="muted">今の貯金額から、買うまでに必要な残り金額を自動で計算するよ！</p>
+ <form id="wishForm">
+  <div class="wishrow">
+   <input id="wishName" maxlength="50" placeholder="欲しいもの" required>
+   <input id="wishPrice" style="max-width:120px" type="number" min="0" placeholder="金額" aria-label="金額">
+  </div>
+  <button class="btn secondary" type="submit">リストに追加</button>
+ </form>
+ <div class="list" id="wishList" style="margin-top:12px"><div class="empty">欲しいものを登録してみましょう。</div></div>
+</section>
+
+<section class="card">
+ <h2><span class="emoji">💬</span>コメント・メモ</h2>
+ <form id="noteForm">
+  <textarea id="noteText" rows="4" maxlength="500" placeholder="今日の気づきや、貯金の目標を書いてみましょう。"></textarea>
+  <button class="btn secondary" type="submit">メモを保存</button>
+ </form>
+ <div class="note" id="savedNote" style="margin-top:12px">ここに保存したメモが表示されます。</div>
+</section>
+
+<section class="card wide">
+ <h2><span class="emoji">🗓️</span>カレンダー</h2>
+ <div class="monthbar">
+  <button id="prevMonth" aria-label="前の月">‹</button>
+  <strong id="calendarTitle"></strong>
+  <button id="nextMonth" aria-label="次の月">›</button>
+ </div>
+ <div class="calendar" id="calendar"></div>
+ <p class="muted">日付の下に、その日の収入（緑）・支出（赤）が表示されます。</p>
+</section>
+</div>
+
+<footer>入力したデータは、この端末のブラウザ内に保存されます。端末やブラウザを変更すると引き継がれません。</footer>
+</main>
+
+<script>
+const KEY='mainichi-chokin-v1';
+const yen=n=>'¥'+Math.round(Number(n)||0).toLocaleString('ja-JP');
+const today=()=>{
+ const d=new Date();
+ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+
+let data={goal:100000,transactions:[],wishes:[],note:''};
+
+try{
+ const saved=JSON.parse(localStorage.getItem(KEY));
+ if(saved&&typeof saved==='object')data={...data,...saved};
+}catch(e){}
+
+let calDate=new Date();
+const $=id=>document.getElementById(id);
+
+$('txDate').value=today();
+$('goalInput').value=data.goal;
+
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(data));
+ render();
+}
+
+function totalBalance(){
+ return data.transactions.reduce(
+  (s,t)=>s+(t.type==='income'?1:-1)*Number(t.amount),0
+ );
+}
+
+function render(){
+ const bal=totalBalance();
+ const goal=Number(data.goal)||0;
+ const pct=goal>0?Math.max(0,Math.min(100,bal/goal*100)):0;
+
+ $('balance').textContent=yen(bal);
+ $('goalText').textContent=yen(goal);
+ $('percent').textContent=Math.floor(pct)+'%';
+ $('progress').style.width=pct+'%';
+ $('remaining').textContent=bal>=goal&&goal>0
+  ?'目標達成おめでとう！'
+  :'あと '+yen(Math.max(0,goal-bal));
+
+ $('balanceCaption').textContent=bal<0
+  ?'支出が収入を上回っています。少しずつ見直しましょう。'
+  :'記録を続けて、貯金の変化を確認しましょう。';
+
+ const ym=today().slice(0,7);
+ const month=data.transactions.filter(t=>t.date.startsWith(ym));
+
+ const inc=month.filter(t=>t.type==='income')
+  .reduce((s,t)=>s+ +t.amount,0);
+ const out=month.filter(t=>t.type==='expense')
+  .reduce((s,t)=>s+ +t.amount,0);
+
+ $('monthIn').textContent=yen(inc);
+ $('monthOut').textContent=yen(out);
+ $('monthNet').textContent='今月の差引：'+yen(inc-out);
+
+ const tx=[...data.transactions].sort(
+  (a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id))
+ );
+
+ $('txList').innerHTML=tx.length
+  ?tx.map(t=>`
+   <div class="item">
+    <div class="item-main">
+     <div class="item-title">${esc(t.memo||t.category)}</div>
+     <div class="item-sub">${t.date} ・ ${esc(t.category)}</div>
+    </div>
+    <div class="amount ${t.type==='income'?'plus':'minus'}">
+     ${t.type==='income'?'+':'−'}${yen(t.amount)}
+    </div>
+    <button class="btn danger small" type="button"
+     data-action="delete-tx" data-id="${esc(t.id)}">削除</button>
+   </div>`).join('')
+  :'<div class="empty">まだ記録がありません。</div>';
+
+ const available=Math.max(0,bal);
+
+ $('wishList').innerHTML=data.wishes.length
+  ?data.wishes.map(w=>{
+   const price=Number(w.price)||0;
+   const remain=Math.max(0,price-available);
+   const pct=price>0?Math.min(100,available/price*100):0;
+
+   return `
+    <div class="item">
+     <div class="item-main">
+      <div class="item-title ${w.done?'bought':''}">${esc(w.name)}</div>
+      <div class="item-sub">目標金額：${price?yen(price):'未設定'}</div>
+     </div>
+     <div class="wish-detail">
+      ${w.done
+       ?'<span class="wish-left" style="color:#27a879">🎉 購入できたよ！</span>'
+       :price
+        ?`<span class="wish-left">${remain===0?'今すぐ買える！':'あと '+yen(remain)+' で買える！'}</span>
+          <div class="wish-progress"><span style="width:${pct}%"></span></div>
+          <span class="muted">貯金で ${Math.floor(pct)}% 達成</span>`
+        :'<span class="wish-left">金額を設定してね</span>'}
+     </div>
+     <button class="btn secondary small" type="button"
+      data-action="toggle-wish" data-id="${esc(w.id)}">
+      ${w.done?'未購入に戻す':'購入済み'}
+     </button>
+     <button class="btn danger small" type="button"
+      data-action="delete-wish" data-id="${esc(w.id)}">削除</button>
+    </div>`;
+  }).join('')
+  :'<div class="empty">欲しいものを登録してみましょう。</div>';
+
+ $('savedNote').textContent=data.note||'ここに保存したメモが表示されます。';
+
+ drawChart();
+ drawCalendar();
+}
+
+function esc(s){
+ return String(s??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+
+// リスト内の操作はイベント委譲で処理
 document.addEventListener('click',e=>{
  const btn=e.target.closest('button[data-action]');
  if(!btn)return;
+
  const id=btn.dataset.id;
+
  switch(btn.dataset.action){
   case 'delete-tx':
-   data.transactions=data.transactions.filter(t=>String(t.id)!==String(id));
+   data.transactions=data.transactions.filter(
+    t=>String(t.id)!==String(id)
+   );
    save();
    break;
+
   case 'toggle-wish':{
    const w=data.wishes.find(w=>String(w.id)===String(id));
    if(w){w.done=!w.done;save()}
    break;
   }
+
   case 'delete-wish':
    data.wishes=data.wishes.filter(w=>String(w.id)!==String(id));
    save();
    break;
  }
-});"""
-if old_handlers not in html:
-    raise RuntimeError("削除処理の元コードが見つかりません")
-html = html.replace(old_handlers, new_handlers)
+});
 
-# Use collision-resistant IDs, with fallback for browsers without randomUUID.
-html = html.replace(
-    "id:String(Date.now())+Math.random()",
-    "id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2))"
-)
-html = html.replace(
-    "id:String(Date.now()),name:$('wishName').value.trim()",
-    "id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),name:$('wishName').value.trim()"
-)
+$('goalForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ data.goal=Math.max(0,Number($('goalInput').value)||0);
+ save();
+});
 
-# Replace the graph renderer with a more robust, responsive, data-driven chart.
-start = html.index("function drawChart(){")
-end = html.index("function drawCalendar(){", start)
-new_chart = r'''function drawChart(){
+$('txForm').addEventListener('submit',e=>{
+ e.preventDefault();
+
+ const amount=Number($('txAmount').value);
+ if(!amount||amount<1)return;
+
+ data.transactions.push({
+  id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),
+  type:$('txType').value,
+  date:$('txDate').value,
+  amount,
+  category:$('txCategory').value,
+  memo:$('txMemo').value.trim()
+ });
+
+ $('txAmount').value='';
+ $('txMemo').value='';
+ save();
+});
+
+$('wishForm').addEventListener('submit',e=>{
+ e.preventDefault();
+
+ data.wishes.push({
+  id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),
+  name:$('wishName').value.trim(),
+  price:Number($('wishPrice').value)||0,
+  done:false
+ });
+
+ $('wishName').value='';
+ $('wishPrice').value='';
+ save();
+});
+
+$('noteForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ data.note=$('noteText').value.trim();
+ save();
+ $('noteText').value=data.note;
+});
+
+function drawChart(){
  const canvas=$('chart');
  if(!canvas)return;
+
  const ctx=canvas.getContext('2d');
  const rect=canvas.getBoundingClientRect();
  const w=Math.max(280,Math.floor(rect.width||canvas.parentElement.clientWidth||320));
  const h=Math.max(190,Math.floor(rect.height||230));
  const dpr=Math.max(1,window.devicePixelRatio||1);
+
  canvas.width=Math.round(w*dpr);
  canvas.height=Math.round(h*dpr);
  ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.clearRect(0,0,w,h);
 
- const end=new Date();end.setHours(0,0,0,0);
- const start=new Date(end);start.setDate(start.getDate()-29);
+ const end=new Date();
+ end.setHours(0,0,0,0);
+
+ const start=new Date(end);
+ start.setDate(start.getDate()-29);
+
  const keyOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
  const startKey=keyOf(start);
+
  const prior=data.transactions
   .filter(t=>t.date<startKey)
   .reduce((sum,t)=>sum+(t.type==='income'?1:-1)*Number(t.amount||0),0);
+
  let running=prior;
  const points=[];
+
  for(let i=0;i<30;i++){
-  const day=new Date(start);day.setDate(start.getDate()+i);
+  const day=new Date(start);
+  day.setDate(start.getDate()+i);
   const key=keyOf(day);
+
   const dayNet=data.transactions
    .filter(t=>t.date===key)
    .reduce((sum,t)=>sum+(t.type==='income'?1:-1)*Number(t.amount||0),0);
+
   running+=dayNet;
   points.push({date:day,value:running});
  }
+
  const hasRecords=data.transactions.length>0;
  const pad={left:58,right:14,top:20,bottom:34};
- const plotW=w-pad.left-pad.right,plotH=h-pad.top-pad.bottom;
+ const plotW=w-pad.left-pad.right;
+ const plotH=h-pad.top-pad.bottom;
+
  const values=points.map(p=>p.value);
- let min=Math.min(0,...values),max=Math.max(0,...values);
+ let min=Math.min(0,...values);
+ let max=Math.max(0,...values);
+
  if(min===max){min-=100;max+=100}
+
  const span=max-min;
  const y=v=>pad.top+(max-v)/span*plotH;
  const x=i=>pad.left+i/(points.length-1)*plotW;
 
- // Grid and axis labels.
  ctx.font='11px system-ui, sans-serif';
  ctx.textAlign='right';
  ctx.textBaseline='middle';
+
  for(let i=0;i<5;i++){
-  const val=max-span*i/4, yy=pad.top+plotH*i/4;
-  ctx.strokeStyle='#e9edf6';ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(w-pad.right,yy);ctx.stroke();
-  const label=Math.abs(val)>=10000?(val/10000).toFixed(1)+'万':Math.round(val).toLocaleString('ja-JP');
-  ctx.fillStyle='#7b8499';ctx.fillText(label,pad.left-8,yy);
+  const val=max-span*i/4;
+  const yy=pad.top+plotH*i/4;
+
+  ctx.strokeStyle='#e9edf6';
+  ctx.lineWidth=1;
+  ctx.beginPath();
+  ctx.moveTo(pad.left,yy);
+  ctx.lineTo(w-pad.right,yy);
+  ctx.stroke();
+
+  const label=Math.abs(val)>=10000
+   ?(val/10000).toFixed(1)+'万'
+   :Math.round(val).toLocaleString('ja-JP');
+
+  ctx.fillStyle='#7b8499';
+  ctx.fillText(label,pad.left-8,yy);
  }
- ctx.textAlign='left';ctx.textBaseline='alphabetic';
+
+ ctx.textAlign='left';
+ ctx.textBaseline='alphabetic';
  ctx.fillStyle='#7b8499';
  ctx.fillText(`${start.getMonth()+1}/${start.getDate()}`,pad.left,h-9);
+
  ctx.textAlign='right';
  ctx.fillText(`${end.getMonth()+1}/${end.getDate()}`,w-pad.right,h-9);
 
  if(!hasRecords){
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#8b94a8';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillStyle='#8b94a8';
   ctx.font='13px system-ui, sans-serif';
   ctx.fillText('収支を入力すると、ここにグラフが表示されます',w/2,h/2);
   return;
  }
 
- // Filled area under the balance line.
  ctx.beginPath();
- points.forEach((p,i)=>{const px=x(i),py=y(p.value);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)});
+ points.forEach((p,i)=>{
+  const px=x(i),py=y(p.value);
+  if(i===0)ctx.moveTo(px,py);
+  else ctx.lineTo(px,py);
+ });
  ctx.lineTo(x(points.length-1),pad.top+plotH);
  ctx.lineTo(x(0),pad.top+plotH);
  ctx.closePath();
+
  const fill=ctx.createLinearGradient(0,pad.top,0,pad.top+plotH);
  fill.addColorStop(0,'rgba(214,91,145,.24)');
  fill.addColorStop(1,'rgba(214,91,145,.015)');
- ctx.fillStyle=fill;ctx.fill();
+ ctx.fillStyle=fill;
+ ctx.fill();
 
- // Main line.
  ctx.beginPath();
- points.forEach((p,i)=>{const px=x(i),py=y(p.value);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)});
- ctx.strokeStyle='#d65b91';ctx.lineWidth=3;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+ points.forEach((p,i)=>{
+  const px=x(i),py=y(p.value);
+  if(i===0)ctx.moveTo(px,py);
+  else ctx.lineTo(px,py);
+ });
+ ctx.strokeStyle='#d65b91';
+ ctx.lineWidth=3;
+ ctx.lineJoin='round';
+ ctx.lineCap='round';
+ ctx.stroke();
 
- // Highlight the latest value and its amount.
- const last=points[points.length-1],lx=x(points.length-1),ly=y(last.value);
- ctx.beginPath();ctx.arc(lx,ly,5,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
- ctx.lineWidth=3;ctx.strokeStyle='#d65b91';ctx.stroke();
- ctx.textAlign='right';ctx.textBaseline='bottom';ctx.font='bold 12px system-ui, sans-serif';
- ctx.fillStyle='#b9437a';ctx.fillText(yen(last.value),w-pad.right,Math.max(13,ly-9));
+ const last=points[points.length-1];
+ const lx=x(points.length-1);
+ const ly=y(last.value);
+
+ ctx.beginPath();
+ ctx.arc(lx,ly,5,0,Math.PI*2);
+ ctx.fillStyle='#fff';
+ ctx.fill();
+ ctx.lineWidth=3;
+ ctx.strokeStyle='#d65b91';
+ ctx.stroke();
+
+ ctx.textAlign='right';
+ ctx.textBaseline='bottom';
+ ctx.font='bold 12px system-ui, sans-serif';
+ ctx.fillStyle='#b9437a';
+ ctx.fillText(yen(last.value),w-pad.right,Math.max(13,ly-9));
 }
-'''
-html = html[:start] + new_chart + html[end:]
 
-# Ensure graph redraws after the layout has settled and on viewport changes.
-html = html.replace(
-    "window.addEventListener('resize',drawChart);\nrender();",
-    """window.addEventListener('resize',()=>drawChart());
+function drawCalendar(){
+ const y=calDate.getFullYear();
+ const m=calDate.getMonth();
+ const first=new Date(y,m,1).getDay();
+ const last=new Date(y,m+1,0).getDate();
+
+ $('calendarTitle').textContent=`${y}年 ${m+1}月`;
+
+ const dayNames=['日','月','火','水','木','金','土'];
+ let out=dayNames.map(d=>`<div class="dayname">${d}</div>`).join('');
+
+ for(let i=0;i<first;i++){
+  out+='<div class="day blank"></div>';
+ }
+
+ for(let d=1;d<=last;d++){
+  const key=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  const items=data.transactions.filter(t=>t.date===key);
+
+  const inc=items.filter(t=>t.type==='income')
+   .reduce((s,t)=>s+ +t.amount,0);
+
+  const exp=items.filter(t=>t.type==='expense')
+   .reduce((s,t)=>s+ +t.amount,0);
+
+  out+=`
+   <div class="day ${key===today()?'today':''}">
+    <span class="dnum">${d}</span>
+    ${inc?`<span class="inval">+${compact(inc)}</span>`:''}
+    ${exp?`<span class="outval">−${compact(exp)}</span>`:''}
+   </div>`;
+ }
+
+ $('calendar').innerHTML=out;
+}
+
+function compact(n){
+ return n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString('ja-JP');
+}
+
+$('prevMonth').onclick=()=>{
+ calDate.setMonth(calDate.getMonth()-1);
+ drawCalendar();
+};
+
+$('nextMonth').onclick=()=>{
+ calDate.setMonth(calDate.getMonth()+1);
+ drawCalendar();
+};
+
+window.addEventListener('resize',()=>drawChart());
+
 if('ResizeObserver' in window){
  const chartObserver=new ResizeObserver(()=>drawChart());
  chartObserver.observe($('chart').parentElement);
 }
-render();
-requestAnimationFrame(()=>drawChart());"""
-)
 
-# Update footer note with a reminder that records are kept in this browser.
-out = Path("/mnt/data/mainichi_chokin_note_fixed.html")
-out.write_text(html, encoding="utf-8")
-print(f"修正版を作成しました: {out.name}（{out.stat().st_size:,} bytes）")
+render();
+requestAnimationFrame(()=>drawChart());
+</script>
+</body>
+</html>
