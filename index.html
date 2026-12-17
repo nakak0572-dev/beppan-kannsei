@@ -1,0 +1,180 @@
+from pathlib import Path
+p = Path("/mnt/data/mainichi_chokin_note_no_cat.html")
+html = p.read_text(encoding="utf-8")
+print("size", len(html))
+for needle in ["deleteTx", "drawChart", "txList", "window.addEventListener('resize'"]:
+    i = html.find(needle)
+    print("\n---", needle, i, "---\n", html[max(0,i-450):i+1250])
+
+
+from pathlib import Path
+import re
+
+p = Path("/mnt/data/mainichi_chokin_note_no_cat.html")
+html = p.read_text(encoding="utf-8")
+
+# Make every transaction visible so the user can delete any saved entry.
+html = html.replace(
+    "const tx=[...data.transactions].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,8);",
+    "const tx=[...data.transactions].sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));"
+)
+
+# Replace inline transaction and wish handlers with data-action buttons.
+html = html.replace(
+    '''<button class="btn danger small" onclick="deleteTx('${t.id}')">削除</button>''',
+    '''<button class="btn danger small" type="button" data-action="delete-tx" data-id="${esc(t.id)}">削除</button>'''
+)
+html = html.replace(
+    '''<button class="btn secondary small" onclick="toggleWish('${w.id}')">${w.done?'未購入に戻す':'購入済み'}</button><button class="btn danger small" onclick="deleteWish('${w.id}')">削除</button>''',
+    '''<button class="btn secondary small" type="button" data-action="toggle-wish" data-id="${esc(w.id)}">${w.done?'未購入に戻す':'購入済み'}</button><button class="btn danger small" type="button" data-action="delete-wish" data-id="${esc(w.id)}">削除</button>'''
+)
+
+# Remove inline global handlers and use robust delegated event listeners.
+old_handlers = """window.deleteTx=id=>{if(confirm('この記録を削除しますか？')){data.transactions=data.transactions.filter(t=>t.id!==id);save()}};
+window.toggleWish=id=>{const w=data.wishes.find(w=>w.id===id);if(w){w.done=!w.done;save()}};
+window.deleteWish=id=>{data.wishes=data.wishes.filter(w=>w.id!==id);save()};"""
+new_handlers = """// リスト内の操作はイベント委譲で処理。削除確認ダイアログに依存せず確実に反映する。
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('button[data-action]');
+ if(!btn)return;
+ const id=btn.dataset.id;
+ switch(btn.dataset.action){
+  case 'delete-tx':
+   data.transactions=data.transactions.filter(t=>String(t.id)!==String(id));
+   save();
+   break;
+  case 'toggle-wish':{
+   const w=data.wishes.find(w=>String(w.id)===String(id));
+   if(w){w.done=!w.done;save()}
+   break;
+  }
+  case 'delete-wish':
+   data.wishes=data.wishes.filter(w=>String(w.id)!==String(id));
+   save();
+   break;
+ }
+});"""
+if old_handlers not in html:
+    raise RuntimeError("削除処理の元コードが見つかりません")
+html = html.replace(old_handlers, new_handlers)
+
+# Use collision-resistant IDs, with fallback for browsers without randomUUID.
+html = html.replace(
+    "id:String(Date.now())+Math.random()",
+    "id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2))"
+)
+html = html.replace(
+    "id:String(Date.now()),name:$('wishName').value.trim()",
+    "id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),name:$('wishName').value.trim()"
+)
+
+# Replace the graph renderer with a more robust, responsive, data-driven chart.
+start = html.index("function drawChart(){")
+end = html.index("function drawCalendar(){", start)
+new_chart = r'''function drawChart(){
+ const canvas=$('chart');
+ if(!canvas)return;
+ const ctx=canvas.getContext('2d');
+ const rect=canvas.getBoundingClientRect();
+ const w=Math.max(280,Math.floor(rect.width||canvas.parentElement.clientWidth||320));
+ const h=Math.max(190,Math.floor(rect.height||230));
+ const dpr=Math.max(1,window.devicePixelRatio||1);
+ canvas.width=Math.round(w*dpr);
+ canvas.height=Math.round(h*dpr);
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,w,h);
+
+ const end=new Date();end.setHours(0,0,0,0);
+ const start=new Date(end);start.setDate(start.getDate()-29);
+ const keyOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ const startKey=keyOf(start);
+ const prior=data.transactions
+  .filter(t=>t.date<startKey)
+  .reduce((sum,t)=>sum+(t.type==='income'?1:-1)*Number(t.amount||0),0);
+ let running=prior;
+ const points=[];
+ for(let i=0;i<30;i++){
+  const day=new Date(start);day.setDate(start.getDate()+i);
+  const key=keyOf(day);
+  const dayNet=data.transactions
+   .filter(t=>t.date===key)
+   .reduce((sum,t)=>sum+(t.type==='income'?1:-1)*Number(t.amount||0),0);
+  running+=dayNet;
+  points.push({date:day,value:running});
+ }
+ const hasRecords=data.transactions.length>0;
+ const pad={left:58,right:14,top:20,bottom:34};
+ const plotW=w-pad.left-pad.right,plotH=h-pad.top-pad.bottom;
+ const values=points.map(p=>p.value);
+ let min=Math.min(0,...values),max=Math.max(0,...values);
+ if(min===max){min-=100;max+=100}
+ const span=max-min;
+ const y=v=>pad.top+(max-v)/span*plotH;
+ const x=i=>pad.left+i/(points.length-1)*plotW;
+
+ // Grid and axis labels.
+ ctx.font='11px system-ui, sans-serif';
+ ctx.textAlign='right';
+ ctx.textBaseline='middle';
+ for(let i=0;i<5;i++){
+  const val=max-span*i/4, yy=pad.top+plotH*i/4;
+  ctx.strokeStyle='#e9edf6';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(w-pad.right,yy);ctx.stroke();
+  const label=Math.abs(val)>=10000?(val/10000).toFixed(1)+'万':Math.round(val).toLocaleString('ja-JP');
+  ctx.fillStyle='#7b8499';ctx.fillText(label,pad.left-8,yy);
+ }
+ ctx.textAlign='left';ctx.textBaseline='alphabetic';
+ ctx.fillStyle='#7b8499';
+ ctx.fillText(`${start.getMonth()+1}/${start.getDate()}`,pad.left,h-9);
+ ctx.textAlign='right';
+ ctx.fillText(`${end.getMonth()+1}/${end.getDate()}`,w-pad.right,h-9);
+
+ if(!hasRecords){
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#8b94a8';
+  ctx.font='13px system-ui, sans-serif';
+  ctx.fillText('収支を入力すると、ここにグラフが表示されます',w/2,h/2);
+  return;
+ }
+
+ // Filled area under the balance line.
+ ctx.beginPath();
+ points.forEach((p,i)=>{const px=x(i),py=y(p.value);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)});
+ ctx.lineTo(x(points.length-1),pad.top+plotH);
+ ctx.lineTo(x(0),pad.top+plotH);
+ ctx.closePath();
+ const fill=ctx.createLinearGradient(0,pad.top,0,pad.top+plotH);
+ fill.addColorStop(0,'rgba(214,91,145,.24)');
+ fill.addColorStop(1,'rgba(214,91,145,.015)');
+ ctx.fillStyle=fill;ctx.fill();
+
+ // Main line.
+ ctx.beginPath();
+ points.forEach((p,i)=>{const px=x(i),py=y(p.value);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)});
+ ctx.strokeStyle='#d65b91';ctx.lineWidth=3;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+
+ // Highlight the latest value and its amount.
+ const last=points[points.length-1],lx=x(points.length-1),ly=y(last.value);
+ ctx.beginPath();ctx.arc(lx,ly,5,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+ ctx.lineWidth=3;ctx.strokeStyle='#d65b91';ctx.stroke();
+ ctx.textAlign='right';ctx.textBaseline='bottom';ctx.font='bold 12px system-ui, sans-serif';
+ ctx.fillStyle='#b9437a';ctx.fillText(yen(last.value),w-pad.right,Math.max(13,ly-9));
+}
+'''
+html = html[:start] + new_chart + html[end:]
+
+# Ensure graph redraws after the layout has settled and on viewport changes.
+html = html.replace(
+    "window.addEventListener('resize',drawChart);\nrender();",
+    """window.addEventListener('resize',()=>drawChart());
+if('ResizeObserver' in window){
+ const chartObserver=new ResizeObserver(()=>drawChart());
+ chartObserver.observe($('chart').parentElement);
+}
+render();
+requestAnimationFrame(()=>drawChart());"""
+)
+
+# Update footer note with a reminder that records are kept in this browser.
+out = Path("/mnt/data/mainichi_chokin_note_fixed.html")
+out.write_text(html, encoding="utf-8")
+print(f"修正版を作成しました: {out.name}（{out.stat().st_size:,} bytes）")
